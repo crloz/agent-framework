@@ -1,6 +1,7 @@
 ﻿// Copyright (c) Microsoft. All rights reserved.
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using Microsoft.Agents.AI.Workflows.Observability;
 using Microsoft.Extensions.Configuration;
@@ -25,6 +26,12 @@ public sealed class DeclarativeWorkflowOptions(ResponseAgentProvider agentProvid
     /// If not set, MCP tool invocations will fail with an appropriate error message.
     /// </summary>
     public IMcpToolHandler? McpToolHandler { get; init; }
+
+    /// <summary>
+    /// Gets or sets an optional factory for creating custom action executors that override
+    /// default executor construction for existing YAML action types.
+    /// </summary>
+    internal ICustomActionExecutorFactory? CustomActionExecutorFactory { get; init; }
 
     /// <summary>
     /// Defines the configuration settings for the workflow.
@@ -63,6 +70,24 @@ public sealed class DeclarativeWorkflowOptions(ResponseAgentProvider agentProvid
     /// activity source named "Microsoft.Agents.AI.Workflows" will be used.
     /// </summary>
     public ActivitySource? TelemetryActivitySource { get; init; }
+
+    /// <summary>
+    /// Gets or sets the registry of custom action handlers keyed by YAML <c>kind</c> string.
+    /// When the YAML parser encounters an unrecognized <c>kind</c>, the corresponding handler
+    /// is used to construct a <see cref="CustomActionExecutor"/> for the workflow graph.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// var options = new DeclarativeWorkflowOptions(agentProvider)
+    /// {
+    ///     CustomActionHandlers = new Dictionary&lt;string, ICustomActionHandler&gt;
+    ///     {
+    ///         ["RunBusinessProcess"] = new MyBusinessProcessHandler(),
+    ///     }
+    /// };
+    /// </code>
+    /// </example>
+    public IDictionary<string, ICustomActionHandler>? CustomActionHandlers { get; init; }
 
     /// <summary>
     /// Gets a value indicating whether telemetry is enabled.

@@ -364,8 +364,9 @@ internal sealed class WorkflowActionVisitor : DialogActionVisitor
     {
         this.Trace(item);
 
-        // Entry point to invoke agent
-        InvokeAzureAgentExecutor action = new(item, this._workflowOptions.AgentProvider, this._workflowState);
+        // Allow custom executor factory to override default construction
+        InvokeAzureAgentExecutor action = this._workflowOptions.CustomActionExecutorFactory?.TryCreate(item, this._workflowOptions.AgentProvider, this._workflowState) as InvokeAzureAgentExecutor
+            ?? new InvokeAzureAgentExecutor(item, this._workflowOptions.AgentProvider, this._workflowState);
         this.ContinueWith(action);
         // Transition to post action if complete
         string postId = Steps.Post(action.Id);
@@ -563,7 +564,24 @@ internal sealed class WorkflowActionVisitor : DialogActionVisitor
 
     protected override void Visit(BeginDialog item) => this.NotSupported(item);
 
-    protected override void Visit(UnknownDialogAction item) => this.NotSupported(item);
+    protected override void Visit(UnknownDialogAction item)
+    {
+        if (this._workflowOptions.CustomActionHandlers is not null
+            && item.RawData is RecordDataValue rawRecord
+            && rawRecord.Properties.TryGetValue("kind", out DataValue? kindValue)
+            && kindValue is StringDataValue { Value: { Length: > 0 } kindName }
+            && this._workflowOptions.CustomActionHandlers.TryGetValue(kindName, out ICustomActionHandler? handler))
+        {
+            this.Trace(item);
+            ActionHandlerContext context = new(item, this._workflowOptions.AgentProvider, this._workflowState, this._workflowOptions);
+            CustomActionExecutor executor = handler.Create(context);
+            this._workflowModel.AddNode(executor, executor.ParentId);
+            this._workflowModel.AddLinkFromPeer(executor.ParentId, executor.Id);
+            return;
+        }
+
+        this.NotSupported(item);
+    }
 
     protected override void Visit(RepeatDialog item) => this.NotSupported(item);
 

@@ -1,0 +1,26 @@
+kind: Workflow
+trigger:
+
+  kind: OnConversationStart
+  id: my_workflow
+  actions:
+
+    - kind: SetVariable
+      id: set_input
+      variable: Local.Input
+      value: ="hello world"
+
+    - kind: RunBusinessProcess
+      id: run_biz
+      processName: OrderFulfillment
+      retryOnFailure: true
+      timeout: 30
+      output: Local.Result
+      config:
+        region: us-east
+        priority: high
+
+    - kind: SendActivity
+      id: send_result
+      activity: |-
+        Result: "{Local.Result}"
